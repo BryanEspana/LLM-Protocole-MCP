@@ -2,3 +2,6 @@ anthropic
 requests
 flask
 python-dotenv
+mcp
+GitPython
+click
