@@ -495,27 +495,163 @@ class MCPManager:
             return f"⚠️ MCP Steam: Error ejecutando API: {e}"
     
     def _execute_remote_action(self, user_input):
-        """Ejecutar acciones del servidor remoto"""
+        """Ejecutar acciones del servidor MCP remoto de Pokémon"""
         if not self.mcp_status["remote"]:
-            return "⚠️ MCP Remoto: Servidor no disponible"
+            return "⚠️ MCP Pokémon: Servidor remoto no disponible"
+        
+        input_lower = user_input.lower()
         
         try:
-            remote_url = MCP_SERVERS["remote"]["url"]
-            # Hacer llamada HTTP al servidor remoto
-            response = requests.post(
-                f"{remote_url}/execute",
-                json={"action": user_input},
-                timeout=10
+            from pokemon_api_helper import (
+                get_pokemon_info_sync, 
+                get_evolution_chain_sync, 
+                get_pokemon_by_type_sync
             )
             
-            if response.status_code == 200:
-                result = f"☁️ MCP Remoto: {response.json().get('result', 'Ejecutado correctamente')}"
-                log_interaction("mcp_remote", "Acción remota ejecutada")
-                return result
+            # Detectar qué función usar basado en el input
+            if "evolución" in input_lower or "evolutiva" in input_lower or "evolution" in input_lower:
+                # Extraer nombre del Pokémon
+                words = user_input.split()
+                pokemon_name = None
+                for i, word in enumerate(words):
+                    if word.lower() in ["de", "del", "pokemon", "of"]:
+                        if i + 1 < len(words):
+                            pokemon_name = words[i + 1]
+                            break
+                
+                if not pokemon_name:
+                    # Buscar nombres conocidos
+                    pokemon_names = ["pikachu", "charmander", "bulbasaur", "squirtle", "eevee"]
+                    for name in pokemon_names:
+                        if name in input_lower:
+                            pokemon_name = name
+                            break
+                
+                if pokemon_name:
+                    api_result = get_evolution_chain_sync(pokemon_name)
+                    
+                    if api_result["success"]:
+                        evolutions = api_result["evolution_chain"]
+                        evolution_list = " → ".join([evo["name"] for evo in evolutions])
+                        
+                        result = f"""🎮 MCP Pokémon: Cadena evolutiva obtenida
+
+🐾 Pokémon: **{api_result['pokemon']}**
+🔄 Cadena evolutiva: {evolution_list}
+📊 Total de evoluciones: {api_result['total_evolutions']}
+
+✅ Cadena evolutiva obtenida exitosamente"""
+                    else:
+                        result = f"❌ MCP Pokémon: {api_result['error']}"
+                else:
+                    result = """❌ MCP Pokémon: No pude identificar el Pokémon
+
+💡 Intenta preguntar así:
+- "evolución de pikachu"
+- "cadena evolutiva del charmander"
+"""
+            
+            elif "tipo" in input_lower or "type" in input_lower:
+                # Pokémon por tipo
+                pokemon_types = ["fire", "water", "grass", "electric", "psychic", "ice", "dragon", "dark"]
+                pokemon_type = None
+                
+                type_mapping = {
+                    "fuego": "fire", "agua": "water", "hierba": "grass", "planta": "grass",
+                    "eléctrico": "electric", "electrico": "electric", "psíquico": "psychic",
+                    "psiquico": "psychic", "hielo": "ice", "dragón": "dragon", "dragon": "dragon",
+                    "oscuro": "dark", "siniestro": "dark"
+                }
+                
+                # Buscar tipo en español o inglés
+                for spanish_type, english_type in type_mapping.items():
+                    if spanish_type in input_lower:
+                        pokemon_type = english_type
+                        break
+                
+                for ptype in pokemon_types:
+                    if ptype in input_lower:
+                        pokemon_type = ptype
+                        break
+                
+                if pokemon_type:
+                    api_result = get_pokemon_by_type_sync(pokemon_type, limit=5)
+                    
+                    if api_result["success"]:
+                        pokemon_list = "\n".join([f"• {pokemon['name']}" for pokemon in api_result["pokemon_list"]])
+                        
+                        result = f"""🎮 MCP Pokémon: Pokémon tipo {api_result['type']} obtenidos
+
+⚡ Tipo: **{api_result['type']}**
+📊 Total de Pokémon: {api_result['pokemon_count']}
+🎯 Mostrando: {api_result['showing']}
+
+🐾 Lista de Pokémon:
+{pokemon_list}
+
+✅ Lista obtenida exitosamente"""
+                    else:
+                        result = f"❌ MCP Pokémon: {api_result['error']}"
+                else:
+                    result = """❌ MCP Pokémon: No pude identificar el tipo
+
+💡 Tipos disponibles:
+fire, water, grass, electric, psychic, ice, dragon, dark, normal, fighting, poison, ground, flying, bug, rock, ghost, steel, fairy"""
+            
             else:
-                return f"⚠️ MCP Remoto: Error {response.status_code}"
+                # Información general de un Pokémon específico
+                words = user_input.split()
+                pokemon_name = None
+                
+                # Buscar nombres conocidos
+                pokemon_names = ["pikachu", "charizard", "blastoise", "venusaur", "mewtwo", "mew", "eevee", "lucario"]
+                for name in pokemon_names:
+                    if name in input_lower:
+                        pokemon_name = name
+                        break
+                
+                # Si no encuentra nombre conocido, usar la última palabra
+                if not pokemon_name and len(words) > 1:
+                    pokemon_name = words[-1]
+                elif not pokemon_name:
+                    pokemon_name = "pikachu"  # Default
+                
+                api_result = get_pokemon_info_sync(pokemon_name)
+                
+                if api_result["success"]:
+                    pokemon = api_result["pokemon"]
+                    abilities_list = ", ".join(pokemon["abilities"])
+                    
+                    result = f"""🎮 MCP Pokémon: Información obtenida
+
+🐾 **{pokemon['name']}** (#{pokemon['id']})
+⚡ Tipo: {', '.join(pokemon['types'])}
+📏 Altura: {pokemon['height']} m
+⚖️ Peso: {pokemon['weight']} kg
+✨ Experiencia base: {pokemon['base_experience']}
+🎯 Habilidades: {abilities_list}
+
+💪 Estadísticas base:
+• HP: {pokemon['stats']['hp']}
+• Ataque: {pokemon['stats']['attack']}
+• Defensa: {pokemon['stats']['defense']}
+• Velocidad: {pokemon['stats']['speed']}
+
+✅ Información obtenida exitosamente"""
+                else:
+                    result = f"❌ MCP Pokémon: {api_result['error']}"
+            
+            try:
+                log_interaction("mcp_pokemon", f"API Pokémon llamada: {input_lower}")
+            except:
+                pass
+            
+            return result
+            
+        except ImportError as e:
+            return f"⚠️ MCP Pokémon: Error importando helper: {e}"
         except Exception as e:
-            return f"❌ Error MCP Remoto: {e}"
+            return f"⚠️ MCP Pokémon: Error ejecutando API: {e}"
     
     def stop_all_servers(self):
         """Detener todos los servidores MCP"""
@@ -540,7 +676,7 @@ def show_menu():
     print("\n" + "="*60)
     print("🤖 CHATBOT MCP - MENÚ PRINCIPAL")
     print("="*60)
-    print("1. 🚀 Chat con MCP (Filesystem, Git, Steam)")
+    print("1. 🚀 Chat con MCP (Steam, Pokémon, Filesystem, Git)")
     print("2. 🧪 Verificar Sistema MCP")
     print("3. 📊 Estado del Sistema")
     print("4. ❌ Salir")
@@ -643,6 +779,8 @@ def chat_with_mcp(mcp_manager):
             
             if any(keyword in input_lower for keyword in ["steam", "juego", "usuario steam", "logros", "achievements", "información usuario", "estadísticas", "stats", "amigos", "friends", "wishlist", "deseados", "horas", "tiempo"]):
                 mcp_result = mcp_manager.execute_mcp_action("steam", user_input)
+            elif any(keyword in input_lower for keyword in ["pokemon", "pokémon", "pikachu", "charizard", "evolución", "tipo pokemon", "evolution", "pokemon info"]):
+                mcp_result = mcp_manager.execute_mcp_action("remote", user_input)
             elif "crear archivo" in input_lower:
                 mcp_result = mcp_manager.execute_mcp_action("filesystem", user_input)
             elif "listar archivos" in input_lower:
@@ -691,6 +829,7 @@ def main():
                 mcp_manager.mcp_status["steam"] = True
                 mcp_manager.mcp_status["filesystem"] = True
                 mcp_manager.mcp_status["git"] = True
+                mcp_manager.mcp_status["remote"] = True  # Servidor Pokémon MCP
                 
                 chat_with_mcp(mcp_manager)
                     

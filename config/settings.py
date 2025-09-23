@@ -30,8 +30,8 @@ MCP_SERVERS = {
     # MCP Remoto (HTTP)
     "remote": {
         "type": "remote",
-        "url": os.getenv("REMOTE_MCP_URL", "https://your-remote-mcp.herokuapp.com"),
-        "description": "Servidor MCP remoto en la nube",
+        "url": os.getenv("REMOTE_MCP_URL", "http://localhost:8000"),
+        "description": "Servidor MCP remoto de Pokémon",
         "auto_start": False  # No se levanta, ya está en la nube
     }
 }
@@ -59,7 +59,9 @@ MCP_INTENT_KEYWORDS = {
         "cuantas horas", "tiempo jugado", "horas en", "tiempo en"
     ],
     "remote": [
-        "remoto", "nube", "cloud", "api externa", "servicio web",
-        "consultar remoto", "remote", "external"
+        "pokemon", "pokémon", "pikachu", "charizard", "evolución", "evolution",
+        "tipo pokemon", "pokemon tipo", "fire pokemon", "water pokemon",
+        "electric pokemon", "grass pokemon", "pokemon info", "info pokemon",
+        "cadena evolutiva", "evolution chain", "pokemon list", "lista pokemon"
     ]
 }
