@@ -9,235 +9,266 @@ load_dotenv()
 mcp = FastMCP("Steam-MCP-Server")
 
 @mcp.tool()
-async def get_teams_competitions(competition_id: str):
+async def get_player_summaries(steamids: str):
     """
-    List all teams for a particular competition.
+    Obtiene información básica del perfil de usuarios de Steam.
     
     Args:
-        competition_id: competition id (e.g., "PL" for Premier League, "CL" for Champions League)
+        steamids: ID(s) de Steam separados por comas (ej: "76561199025190000")
 
     Returns:
-        List of teams in the specified competition
+        Información del perfil de los usuarios especificados
     """
-    api_key = os.getenv("API_KEY")
-    base_url = os.getenv("FOOTBALL_BASE")
+    steam_api_key = os.getenv("STEAM_API_KEY")
     timeout = int(os.getenv("HTTP_TIMEOUT", "10"))
     
-    if not api_key or not base_url:
-        return {"error": "API_KEY o FOOTBALL_BASE no están configurados en .env"}
+    if not steam_api_key:
+        return {"error": "STEAM_API_KEY no está configurada en .env"}
     
-    url = f"{base_url}/competitions/{competition_id}/teams"
-    headers = {"X-Auth-Token": api_key}
+    url = "https://api.steampowered.com/ISteamUser/GetPlayerSummaries/v0002/"
+    params = {
+        "key": steam_api_key,
+        "steamids": steamids
+    }
     
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.get(url, headers=headers)
+            response = await client.get(url, params=params)
             response.raise_for_status()
             return response.json()
     except Exception as e:
-        return {"error": f"Error: {str(e)}"}
+        return {"error": f"Error obteniendo información de usuario: {str(e)}"}
 
 @mcp.tool()
-async def get_competitions():
+async def get_all_steam_apps():
     """
-    List all available competitions.
+    Obtiene la lista completa de aplicaciones/juegos disponibles en Steam.
 
     Args:
         None
     
     Returns:
-        List of available competitions with their IDs and names
+        Lista de todas las aplicaciones disponibles en Steam
     """
-    api_key = os.getenv("API_KEY")
-    base_url = os.getenv("FOOTBALL_BASE")
-    timeout = int(os.getenv("HTTP_TIMEOUT", "10"))
+    steam_api_key = os.getenv("STEAM_API_KEY")
+    timeout = int(os.getenv("HTTP_TIMEOUT", "30"))  # Mayor timeout para esta llamada
     
-    if not api_key or not base_url:
-        return {"error": "API_KEY o FOOTBALL_BASE no están configurados en .env"}
+    if not steam_api_key:
+        return {"error": "STEAM_API_KEY no está configurada en .env"}
     
-    url = f"{base_url}/competitions"
-    headers = {"X-Auth-Token": api_key}
+    url = "https://api.steampowered.com/ISteamApps/GetAppList/v0002/"
+    params = {
+        "key": steam_api_key
+    }
     
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.get(url, headers=headers)
+            response = await client.get(url, params=params)
             response.raise_for_status()
             return response.json()
     except Exception as e:
-        return {"error": f"Error: {str(e)}"}
+        return {"error": f"Error obteniendo lista de juegos: {str(e)}"}
 
 @mcp.tool()
-async def get_teams_by_competition(competition_id: str):
+async def get_owned_games(steamid: str, include_appinfo: bool = True, include_played_free_games: bool = True):
     """
-    List all teams for a particular competition.
+    Obtiene los juegos que posee un usuario de Steam.
     
     Args:
-        competition_id: ID of the competition (e.g., "PL" for Premier League, "CL" for Champions League)
+        steamid: ID de Steam del usuario
+        include_appinfo: Incluir información adicional de las aplicaciones
+        include_played_free_games: Incluir juegos gratuitos jugados
     
     Returns:
-        List of teams in the specified competition
+        Lista de juegos que posee el usuario
     """
-    api_key = os.getenv("API_KEY")
-    base_url = os.getenv("FOOTBALL_BASE")
+    steam_api_key = os.getenv("STEAM_API_KEY")
     timeout = int(os.getenv("HTTP_TIMEOUT", "10"))
     
-    if not api_key or not base_url:
-        return {"error": "API_KEY or FOOTBALL_BASE not set in .env"}
+    if not steam_api_key:
+        return {"error": "STEAM_API_KEY no está configurada en .env"}
     
-    url = f"{base_url}/competitions/{competition_id}/teams"
-    headers = {"X-Auth-Token": api_key}
+    url = "https://api.steampowered.com/IPlayerService/GetOwnedGames/v0001/"
+    params = {
+        "key": steam_api_key,
+        "steamid": steamid,
+        "format": "json",
+        "include_appinfo": 1 if include_appinfo else 0,
+        "include_played_free_games": 1 if include_played_free_games else 0
+    }
     
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.get(url, headers=headers)
+            response = await client.get(url, params=params)
             response.raise_for_status()
             return response.json()
     except Exception as e:
-        return {"error": f"Error: {str(e)}"}
+        return {"error": f"Error obteniendo juegos del usuario: {str(e)}"}
     
 @mcp.tool()
-async def get_matches_by_competition(competition_id: str):
+async def get_recently_played_games(steamid: str, count: int = 10):
     """
-    List all matches for a particular competition.
+    Obtiene los juegos jugados recientemente por un usuario.
     
     Args:
-        competition_id: competition id (e.g., "PL" for Premier League, "CL" for Champions League)
+        steamid: ID de Steam del usuario
+        count: Número de juegos a retornar (máximo 50)
     
     Returns:
-        List of matches in the specified competition
+        Lista de juegos jugados recientemente
     """
-    api_key = os.getenv("API_KEY")
-    base_url = os.getenv("FOOTBALL_BASE")
+    steam_api_key = os.getenv("STEAM_API_KEY")
     timeout = int(os.getenv("HTTP_TIMEOUT", "10"))
     
-    if not api_key or not base_url:
-        return {"error": "API_KEY o FOOTBALL_BASE no están configurados en .env"}
+    if not steam_api_key:
+        return {"error": "STEAM_API_KEY no está configurada en .env"}
     
-    url = f"{base_url}/competitions/{competition_id}/matches"
-    headers = {"X-Auth-Token": api_key}
+    url = "https://api.steampowered.com/IPlayerService/GetRecentlyPlayedGames/v0001/"
+    params = {
+        "key": steam_api_key,
+        "steamid": steamid,
+        "format": "json",
+        "count": min(count, 50)  # Limitar a 50 máximo
+    }
     
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.get(url, headers=headers)
+            response = await client.get(url, params=params)
             response.raise_for_status()
             return response.json()
     except Exception as e:
-        return {"error": f"Error: {str(e)}"}
+        return {"error": f"Error obteniendo juegos recientes: {str(e)}"}
     
 @mcp.tool()
-async def get_team_by_id(team_id: str):
+async def get_player_achievements(steamid: str, appid: str):
     """
-    Show one particular team.
+    Obtiene los logros de un usuario para un juego específico.
     
     Args:
-        team_id: Team id
+        steamid: ID de Steam del usuario
+        appid: ID de la aplicación/juego
     
     Returns:
-        Details of the specified team
+        Lista de logros del usuario para el juego especificado
     """
-    api_key = os.getenv("API_KEY")
-    base_url = os.getenv("FOOTBALL_BASE")
+    steam_api_key = os.getenv("STEAM_API_KEY")
     timeout = int(os.getenv("HTTP_TIMEOUT", "10"))
     
-    if not api_key or not base_url:
-        return {"error": "API_KEY o FOOTBALL_BASE no están configurados en .env"}
+    if not steam_api_key:
+        return {"error": "STEAM_API_KEY no está configurada en .env"}
     
-    url = f"{base_url}/teams/{team_id}"
-    headers = {"X-Auth-Token": api_key}
+    url = "https://api.steampowered.com/ISteamUserStats/GetPlayerAchievements/v0001/"
+    params = {
+        "key": steam_api_key,
+        "steamid": steamid,
+        "appid": appid,
+        "format": "json"
+    }
     
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.get(url, headers=headers)
+            response = await client.get(url, params=params)
             response.raise_for_status()
             return response.json()
     except Exception as e:
-        return {"error": f"Error: {str(e)}"}
+        return {"error": f"Error obteniendo logros del usuario: {str(e)}"}
     
 @mcp.tool()
-async def get_top_scorers_by_competitions(competition_id: str):
+async def get_global_achievement_percentages(gameid: str):
     """
-    List top scorers for a particular competition.
+    Obtiene los porcentajes globales de logros para un juego.
     
     Args:
-        competition_id: competition id (e.g., "PL" for Premier League, "CL" for Champions League)
+        gameid: ID del juego
 
     Returns:
-        List of top scorers in the specified competition
+        Porcentajes globales de logros para el juego especificado
     """
-    api_key = os.getenv("API_KEY")
-    base_url = os.getenv("FOOTBALL_BASE")
+    steam_api_key = os.getenv("STEAM_API_KEY")
     timeout = int(os.getenv("HTTP_TIMEOUT", "10"))
     
-    if not api_key or not base_url:
-        return {"error": "API_KEY o FOOTBALL_BASE no están configurados en .env"}
+    if not steam_api_key:
+        return {"error": "STEAM_API_KEY no está configurada en .env"}
     
-    url = f"{base_url}/competitions/{competition_id}/scorers"
-    headers = {"X-Auth-Token": api_key}
+    url = "https://api.steampowered.com/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v0002/"
+    params = {
+        "key": steam_api_key,
+        "gameid": gameid,
+        "format": "json"
+    }
     
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.get(url, headers=headers)
+            response = await client.get(url, params=params)
             response.raise_for_status()
             return response.json()
     except Exception as e:
-        return {"error": f"Error: {str(e)}"}
+        return {"error": f"Error obteniendo porcentajes de logros: {str(e)}"}
     
 @mcp.tool()
-async def get_player_by_id(player_id: str):
+async def get_game_news(appid: str, count: int = 5, maxlength: int = 300):
     """
-    List one particular person.
+    Obtiene noticias de un juego específico.
     
     Args:
-        player_id: Player id
+        appid: ID de la aplicación/juego
+        count: Número de noticias a retornar
+        maxlength: Longitud máxima del contenido de las noticias
 
     Returns:
-        Details of the specified player
+        Noticias del juego especificado
     """
-    api_key = os.getenv("API_KEY")
-    base_url = os.getenv("FOOTBALL_BASE")
+    steam_api_key = os.getenv("STEAM_API_KEY")
     timeout = int(os.getenv("HTTP_TIMEOUT", "10"))
     
-    if not api_key or not base_url:
-        return {"error": "API_KEY o FOOTBALL_BASE no están configurados en .env"}
+    if not steam_api_key:
+        return {"error": "STEAM_API_KEY no está configurada en .env"}
     
-    url = f"{base_url}/persons/{player_id}"
-    headers = {"X-Auth-Token": api_key}
+    url = "https://api.steampowered.com/ISteamNews/GetNewsForApp/v0002/"
+    params = {
+        "key": steam_api_key,
+        "appid": appid,
+        "count": count,
+        "maxlength": maxlength,
+        "format": "json"
+    }
     
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.get(url, headers=headers)
+            response = await client.get(url, params=params)
             response.raise_for_status()
             return response.json()
     except Exception as e:
-        return {"error": f"Error: {str(e)}"}
-    
+        return {"error": f"Error obteniendo noticias del juego: {str(e)}"}
+
 @mcp.tool()
-async def get_info_matches_of_a_player(player_id: str):
+async def get_app_details(appids: str, language: str = "spanish"):
     """
-    Show all matches for a particular person.
+    Obtiene detalles completos de una o más aplicaciones de Steam.
+    
     Args:
-        player_id: player id
+        appids: ID(s) de aplicación separados por comas
+        language: Idioma para la información (spanish, english, etc.)
 
     Returns:
-        List of matches for the specified player
+        Detalles completos de las aplicaciones especificadas
     """
-    api_key = os.getenv("API_KEY")
-    base_url = os.getenv("FOOTBALL_BASE")
     timeout = int(os.getenv("HTTP_TIMEOUT", "10"))
-
-    if not api_key or not base_url:
-        return {"error": "API_KEY o FOOTBALL_BASE no están configurados en .env"}
-
-    url = f"{base_url}/persons/{player_id}/matches"
-    headers = {"X-Auth-Token": api_key}
-
+    
+    url = "https://store.steampowered.com/api/appdetails"
+    params = {
+        "appids": appids,
+        "l": language,
+        "cc": "US"
+    }
+    
     try:
         async with httpx.AsyncClient(timeout=timeout) as client:
-            response = await client.get(url, headers=headers)
+            response = await client.get(url, params=params)
             response.raise_for_status()
             return response.json()
     except Exception as e:
-        return {"error": f"Error: {str(e)}"}
+        return {"error": f"Error obteniendo detalles de la aplicación: {str(e)}"}
 
 if __name__ == "__main__":
     mcp.run(transport="stdio")

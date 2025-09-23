@@ -1,0 +1,7 @@
+# Dependencias para el servidor Steam MCP
+fastmcp>=0.2.0
+httpx>=0.24.0
+python-dotenv>=1.0.0
+
+# Dependencias adicionales si son necesarias
+asyncio-compat>=0.1.0

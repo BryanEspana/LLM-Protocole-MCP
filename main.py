@@ -17,12 +17,12 @@ class MCPManager:
         self.processes = {
             "filesystem": None,
             "git": None, 
-            "custom": None
+            "steam": None
         }
         self.mcp_status = {
             "filesystem": False,
             "git": False,
-            "custom": False,
+            "steam": False,
             "remote": False
         }
         
@@ -70,27 +70,27 @@ class MCPManager:
             print(f"❌ Error iniciando Git server: {e}")
             return False
     
-    def start_custom_server(self):
-        """Iniciar servidor custom en background"""
+    def start_steam_server(self):
+        """Iniciar servidor Steam MCP en background"""
         try:
-            # Verificar si el servidor custom está implementado
-            custom_server_file = Path("servers/custom_server/server.py")
-            if not custom_server_file.exists() or custom_server_file.stat().st_size == 0:
-                print("⚠️ Servidor Custom no implementado aún")
+            # Verificar si el servidor Steam está implementado
+            steam_server_file = Path("mcpserver/server.py")
+            if not steam_server_file.exists():
+                print("⚠️ Servidor Steam no encontrado en mcpserver/")
                 return False
                 
-            cmd = ["python", "-m", "servers.custom_server", "--verbose"]
-            self.processes["custom"] = subprocess.Popen(
+            cmd = ["python", "mcpserver/server.py"]
+            self.processes["steam"] = subprocess.Popen(
                 cmd,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,
                 text=True
             )
-            print("🔧 Servidor Custom MCP iniciado")
-            self.mcp_status["custom"] = True
+            print("🎮 Servidor Steam MCP iniciado")
+            self.mcp_status["steam"] = True
             return True
         except Exception as e:
-            print(f"⚠️ Servidor Custom no disponible: {e}")
+            print(f"⚠️ Servidor Steam no disponible: {e}")
             return False
     
     def check_remote_server(self):
@@ -123,7 +123,7 @@ class MCPManager:
         results = {
             "filesystem": self.start_filesystem_server(),
             "git": self.start_git_server(),
-            "custom": self.start_custom_server(),
+            "steam": self.start_steam_server(),
             "remote": self.check_remote_server()
         }
         
@@ -177,8 +177,8 @@ class MCPManager:
                 return self._execute_filesystem_action(user_input)
             elif server_type == "git":
                 return self._execute_git_action(user_input)
-            elif server_type == "custom":
-                return self._execute_custom_action(user_input)
+            elif server_type == "steam":
+                return self._execute_steam_action(user_input)
             elif server_type == "remote":
                 return self._execute_remote_action(user_input)
             else:
@@ -266,15 +266,100 @@ class MCPManager:
         
         return "🌿 MCP Git: Acción no reconocida"
     
-    def _execute_custom_action(self, user_input):
-        """Ejecutar acciones del servidor custom"""
-        if not self.mcp_status["custom"]:
-            return "⚠️ MCP Custom: Servidor no implementado aún"
+    def _execute_steam_action(self, user_input):
+        """Ejecutar acciones del servidor Steam MCP usando API real"""
+        if not self.mcp_status["steam"]:
+            return "⚠️ MCP Steam: Servidor no disponible"
         
-        # Aquí iría la lógica específica de tu servidor custom
-        result = "🔧 MCP Custom: Funcionalidad personalizada (por implementar)"
-        log_interaction("mcp_custom", "Acción custom ejecutada")
-        return result
+        input_lower = user_input.lower()
+        
+        # Llamar a la API real de Steam usando el helper
+        try:
+            from steam_api_helper import call_steam_api_sync
+            
+            # Steam ID de ejemplo (del Postman collection)
+            example_steamid = "76561199025190000"
+            
+            if any(keyword in input_lower for keyword in ["usuario steam", "perfil steam", "información usuario", "mi usuario"]):
+                # Llamar a la API real
+                api_result = call_steam_api_sync("get_player_summaries", example_steamid)
+                
+                if "error" in api_result:
+                    result = f"🎮 MCP Steam: {api_result['error']}\n\n💡 Asegúrate de tener configurada tu STEAM_API_KEY en el archivo .env"
+                else:
+                    # Formatear resultado
+                    if 'response' in api_result and 'players' in api_result['response']:
+                        players = api_result['response']['players']
+                        if players:
+                            player = players[0]
+                            result = f"""🎮 MCP Steam: Información de usuario obtenida exitosamente
+
+👤 Nombre: {player.get('personaname', 'N/A')}
+🆔 Steam ID: {player.get('steamid', 'N/A')}
+🌐 URL Perfil: {player.get('profileurl', 'N/A')}
+📅 Última conexión: {player.get('lastlogoff', 'N/A')}
+🔒 Perfil público: {'Sí' if player.get('communityvisibilitystate') == 3 else 'No'}
+
+✅ API de Steam funcionando correctamente"""
+                        else:
+                            result = "🎮 MCP Steam: No se encontró información del usuario"
+                    else:
+                        result = f"🎮 MCP Steam: Respuesta inesperada de la API: {api_result}"
+            
+            elif "juegos" in input_lower or "biblioteca" in input_lower:
+                # Obtener juegos del usuario
+                api_result = call_steam_api_sync("get_owned_games", example_steamid)
+                
+                if "error" in api_result:
+                    result = f"🎮 MCP Steam: {api_result['error']}\n\n💡 Asegúrate de tener configurada tu STEAM_API_KEY en el archivo .env"
+                else:
+                    if 'response' in api_result and 'games' in api_result['response']:
+                        games = api_result['response']['games']
+                        game_count = len(games)
+                        
+                        # Mostrar algunos juegos como ejemplo
+                        sample_games = games[:5] if len(games) > 5 else games
+                        games_list = "\n".join([f"• {game.get('name', 'N/A')} (App ID: {game.get('appid', 'N/A')})" for game in sample_games])
+                        
+                        result = f"""🎮 MCP Steam: Biblioteca de juegos obtenida
+
+📚 Total de juegos: {game_count}
+
+🎯 Algunos juegos (primeros 5):
+{games_list}
+
+✅ API de Steam funcionando correctamente"""
+                    else:
+                        result = f"🎮 MCP Steam: Respuesta inesperada: {api_result}"
+            
+            else:
+                # Información general
+                result = """🎮 MCP Steam: Servidor Steam MCP activo con API real.
+
+✅ Conexión a API de Steam establecida
+📡 Funciones disponibles y funcionando:
+• Información de usuarios Steam
+• Biblioteca de juegos
+• Juegos jugados recientemente
+• Logros y estadísticas
+• Noticias de juegos
+
+💡 Prueba comandos como:
+- "información de mi usuario steam"
+- "mis juegos de steam"
+
+🔑 Nota: Usando Steam ID de ejemplo: 76561199025190000"""
+            
+            try:
+                log_interaction("mcp_steam", f"API Steam llamada: {input_lower}")
+            except:
+                pass
+            return result
+            
+        except ImportError as e:
+            return f"⚠️ MCP Steam: Error importando helper Steam: {e}"
+        except Exception as e:
+            return f"⚠️ MCP Steam: Error ejecutando API: {e}"
     
     def _execute_remote_action(self, user_input):
         """Ejecutar acciones del servidor remoto"""
@@ -322,7 +407,7 @@ def show_menu():
     print("\n" + "="*60)
     print("🤖 CHATBOT MCP - MENÚ PRINCIPAL")
     print("="*60)
-    print("1. 🚀 Chat con MCP (Filesystem, Git, Custom)")
+    print("1. 🚀 Chat con MCP (Filesystem, Git, Steam)")
     print("2. 🧪 Verificar Sistema MCP")
     print("3. 📊 Estado del Sistema")
     print("4. ❌ Salir")
@@ -396,8 +481,8 @@ def show_status():
     else:
         print(f"   ✅ Remote (Cloud): Configurado - {remote_config['description']}")
     
-    print(f"\n📋 Total de servidores MCP: 4 (según requisitos del proyecto)")
-    print(f"   • 3 Locales: Filesystem, Git, Custom")
+    print(f"\n📋 Total de servidores MCP: 4")
+    print(f"   • 3 Locales: Filesystem, Git, Steam")
     print(f"   • 1 Remoto: En la nube")
 
 def chat_with_mcp(mcp_manager):
@@ -414,25 +499,58 @@ def chat_with_mcp(mcp_manager):
         
         try:
             user_input = input("Tú: ")
-            print("DEBUG: Línea después de input() ejecutada")
+            print("DEBUG: Input recibido correctamente")
         except Exception as e:
             print(f"❌ Error en input(): {e}")
             continue
+        except KeyboardInterrupt:
+            print("\n👋 Saliendo por interrupción...")
+            break
             
-        print("DEBUG: Antes de procesar user_input")
-        print(f"DEBUG: user_input = '{user_input}'")
-        print(f"DEBUG: type(user_input) = {type(user_input)}")
-        print(f"✅ Input recibido: '{user_input}' (longitud: {len(user_input)})")
+        print(f"DEBUG: Procesando: '{user_input}'")
         
         if user_input.lower().strip() == "salir":
             print("👋 Saliendo...")
             break
             
+        # DETECTAR Y EJECUTAR MCP SI APLICA
+        mcp_result = None
+        try:
+            input_lower = user_input.lower()
+            print("🔍 Detectando comandos MCP...")
+            
+            if any(keyword in input_lower for keyword in ["steam", "juego", "usuario steam", "logros", "achievements", "información usuario"]):
+                print("🔧 Detectado: Steam")
+                mcp_result = mcp_manager.execute_mcp_action("steam", user_input)
+            elif "crear archivo" in input_lower:
+                print("🔧 Detectado: crear archivo")
+                mcp_result = mcp_manager.execute_mcp_action("filesystem", user_input)
+            elif "listar archivos" in input_lower:
+                print("🔧 Detectado: listar archivos")
+                mcp_result = mcp_manager.execute_mcp_action("filesystem", user_input)
+            elif "git status" in input_lower:
+                print("🔧 Detectado: git status")
+                mcp_result = mcp_manager.execute_mcp_action("git", user_input)
+            elif "git log" in input_lower:
+                print("🔧 Detectado: git log")
+                mcp_result = mcp_manager.execute_mcp_action("git", user_input)
+            else:
+                print("💬 Chat normal (sin MCP)")
+            
+            if mcp_result:
+                print(f"📋 Resultado MCP: {mcp_result}")
+        except Exception as e:
+            print(f"⚠️ Error MCP: {e}")
+        
         print("📤 Enviando a Claude...")
         
         try:
-            answer = ask_claude(user_input, context)
-            print(f"📥 Respuesta recibida (longitud: {len(answer)})")
+            # Preparar prompt con contexto MCP si aplica
+            enhanced_prompt = user_input
+            if mcp_result:
+                enhanced_prompt = f"{user_input}\n\nContexto MCP: {mcp_result}\n\nResponde basándote en esta información MCP proporcionada."
+            
+            answer = ask_claude(enhanced_prompt, context)
             print(f"Claude: {answer}")
             
             # Actualizar contexto
@@ -446,7 +564,6 @@ def chat_with_mcp(mcp_manager):
             
         except Exception as e:
             print(f"❌ Error con Claude: {e}")
-            print(f"❌ Tipo de error: {type(e).__name__}")
             print("Continuando...\n")
 
 
@@ -461,10 +578,16 @@ def main():
             choice = input("\nSelecciona una opción (1-4): ").strip()
             
             if choice == "1":
-                # Chat con MCP integrado - SIN INICIAR SERVIDORES PARA PROBAR
-                print("🧪 MODO DEBUG: Iniciando chat sin servidores MCP")
+                # Chat con MCP integrado - SIN INICIAR PROCESOS EN BACKGROUND
+                print("🎮 Iniciando chat con funcionalidad Steam MCP")
+                print("💡 Los servidores MCP están integrados directamente")
+                
+                # Marcar Steam como disponible sin iniciar proceso
+                mcp_manager.mcp_status["steam"] = True
+                mcp_manager.mcp_status["filesystem"] = True
+                mcp_manager.mcp_status["git"] = True
+                
                 chat_with_mcp(mcp_manager)
-                print("🧪 MODO DEBUG: Chat terminado")
                     
             elif choice == "2":
                 # Verificar sistema

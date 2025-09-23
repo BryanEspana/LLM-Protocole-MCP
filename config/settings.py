@@ -6,7 +6,7 @@ load_dotenv()
 
 ANTHROPIC_API_KEY = os.getenv("API_KEY")
 
-# Configuración de los 4 servidores MCP requeridos
+# Configuración de los servidores MCP
 MCP_SERVERS = {
     # MCP Locales (se levantan automáticamente)
     "filesystem": {
@@ -21,10 +21,10 @@ MCP_SERVERS = {
         "description": "Control de versiones Git",
         "auto_start": True
     },
-    "custom": {
+    "steam": {
         "type": "local",
         "url": "stdio",  # Comunicación directa
-        "description": "Servidor personalizado (por implementar)",
+        "description": "API de Steam para información de juegos y usuarios",
         "auto_start": True
     },
     # MCP Remoto (HTTP)
@@ -48,9 +48,11 @@ MCP_INTENT_KEYWORDS = {
         "repositorio", "commit", "rama", "cambios", "git", "repository",
         "branch", "merge", "pull", "push"
     ],
-    "custom": [
-        "analizar", "procesar", "calcular", "custom", "personalizado",
-        # Agregar keywords específicas de tu implementación
+    "steam": [
+        "steam", "juego", "juegos", "usuario steam", "perfil steam", 
+        "logros", "achievements", "biblioteca steam", "juegos recientes",
+        "noticias juego", "aplicación steam", "steamid", "steam api",
+        "información usuario", "games", "player", "owned games"
     ],
     "remote": [
         "remoto", "nube", "cloud", "api externa", "servicio web",
