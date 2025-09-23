@@ -101,14 +101,16 @@ class MCPManager:
                 print("⚠️ Servidor remoto no configurado (usando URL de ejemplo)")
                 return False
                 
-            # Hacer ping al servidor remoto
-            response = requests.get(f"{remote_url}/health", timeout=5)
+            # Hacer ping al servidor remoto usando el endpoint de salud
+            response = requests.get(f"{remote_url}/health", timeout=10)
             if response.status_code == 200:
-                print("☁️ Servidor MCP remoto disponible")
+                health_data = response.json()
+                print(f"☁️ Servidor MCP Pokémon disponible en Heroku: {remote_url}")
+                print(f"   Estado: {health_data.get('status', 'unknown')}")
                 self.mcp_status["remote"] = True
                 return True
             else:
-                print("⚠️ Servidor remoto no responde correctamente")
+                print(f"⚠️ Servidor remoto no responde correctamente (HTTP {response.status_code})")
                 return False
         except Exception as e:
             print(f"⚠️ Error conectando a servidor remoto: {e}")
@@ -502,11 +504,8 @@ class MCPManager:
         input_lower = user_input.lower()
         
         try:
-            from pokemon_api_helper import (
-                get_pokemon_info_sync, 
-                get_evolution_chain_sync, 
-                get_pokemon_by_type_sync
-            )
+            # Usar la API REST del servidor desplegado en Heroku
+            remote_url = MCP_SERVERS["remote"]["url"]
             
             # Detectar qué función usar basado en el input
             if "evolución" in input_lower or "evolutiva" in input_lower or "evolution" in input_lower:
@@ -528,21 +527,27 @@ class MCPManager:
                             break
                 
                 if pokemon_name:
-                    api_result = get_evolution_chain_sync(pokemon_name)
+                    # Llamar a la API REST del servidor Heroku
+                    response = requests.get(f"{remote_url}/evolution/{pokemon_name}", timeout=10)
                     
-                    if api_result["success"]:
-                        evolutions = api_result["evolution_chain"]
-                        evolution_list = " → ".join([evo["name"] for evo in evolutions])
+                    if response.status_code == 200:
+                        api_result = response.json()
                         
-                        result = f"""🎮 MCP Pokémon: Cadena evolutiva obtenida
+                        if api_result["success"]:
+                            evolutions = api_result["evolution_chain"]
+                            evolution_list = " → ".join([evo["name"] for evo in evolutions])
+                            
+                            result = f"""🎮 MCP Pokémon: Cadena evolutiva obtenida desde Heroku
 
-🐾 Pokémon: **{api_result['pokemon']}**
+🐾 Pokémon: **{api_result['pokemon_base']}**
 🔄 Cadena evolutiva: {evolution_list}
-📊 Total de evoluciones: {api_result['total_evolutions']}
+📊 Total de evoluciones: {api_result['total_stages']}
 
-✅ Cadena evolutiva obtenida exitosamente"""
+✅ Cadena evolutiva obtenida exitosamente desde servidor remoto"""
+                        else:
+                            result = f"❌ MCP Pokémon: {api_result['error']}"
                     else:
-                        result = f"❌ MCP Pokémon: {api_result['error']}"
+                        result = f"❌ MCP Pokémon: Error HTTP {response.status_code} - Servidor no disponible"
                 else:
                     result = """❌ MCP Pokémon: No pude identificar el Pokémon
 
@@ -575,23 +580,29 @@ class MCPManager:
                         break
                 
                 if pokemon_type:
-                    api_result = get_pokemon_by_type_sync(pokemon_type, limit=5)
+                    # Llamar a la API REST del servidor Heroku
+                    response = requests.get(f"{remote_url}/type/{pokemon_type}?limit=5", timeout=10)
                     
-                    if api_result["success"]:
-                        pokemon_list = "\n".join([f"• {pokemon['name']}" for pokemon in api_result["pokemon_list"]])
+                    if response.status_code == 200:
+                        api_result = response.json()
                         
-                        result = f"""🎮 MCP Pokémon: Pokémon tipo {api_result['type']} obtenidos
+                        if api_result["success"]:
+                            pokemon_list = "\n".join([f"• {pokemon['name']}" for pokemon in api_result["pokemon_list"]])
+                            
+                            result = f"""🎮 MCP Pokémon: Pokémon tipo {api_result['type']} obtenidos desde Heroku
 
 ⚡ Tipo: **{api_result['type']}**
-📊 Total de Pokémon: {api_result['pokemon_count']}
+📊 Total de Pokémon: {api_result['total_pokemon_of_type']}
 🎯 Mostrando: {api_result['showing']}
 
 🐾 Lista de Pokémon:
 {pokemon_list}
 
-✅ Lista obtenida exitosamente"""
+✅ Lista obtenida exitosamente desde servidor remoto"""
+                        else:
+                            result = f"❌ MCP Pokémon: {api_result['error']}"
                     else:
-                        result = f"❌ MCP Pokémon: {api_result['error']}"
+                        result = f"❌ MCP Pokémon: Error HTTP {response.status_code} - Servidor no disponible"
                 else:
                     result = """❌ MCP Pokémon: No pude identificar el tipo
 
@@ -616,18 +627,22 @@ fire, water, grass, electric, psychic, ice, dragon, dark, normal, fighting, pois
                 elif not pokemon_name:
                     pokemon_name = "pikachu"  # Default
                 
-                api_result = get_pokemon_info_sync(pokemon_name)
+                # Llamar a la API REST del servidor Heroku
+                response = requests.get(f"{remote_url}/pokemon/{pokemon_name}", timeout=10)
                 
-                if api_result["success"]:
-                    pokemon = api_result["pokemon"]
-                    abilities_list = ", ".join(pokemon["abilities"])
+                if response.status_code == 200:
+                    api_result = response.json()
                     
-                    result = f"""🎮 MCP Pokémon: Información obtenida
+                    if api_result["success"]:
+                        pokemon = api_result["pokemon"]
+                        abilities_list = ", ".join(pokemon["abilities"])
+                        
+                        result = f"""🎮 MCP Pokémon: Información obtenida desde Heroku
 
 🐾 **{pokemon['name']}** (#{pokemon['id']})
 ⚡ Tipo: {', '.join(pokemon['types'])}
-📏 Altura: {pokemon['height']} m
-⚖️ Peso: {pokemon['weight']} kg
+📏 Altura: {pokemon['height_m']} m
+⚖️ Peso: {pokemon['weight_kg']} kg
 ✨ Experiencia base: {pokemon['base_experience']}
 🎯 Habilidades: {abilities_list}
 
@@ -637,9 +652,11 @@ fire, water, grass, electric, psychic, ice, dragon, dark, normal, fighting, pois
 • Defensa: {pokemon['stats']['defense']}
 • Velocidad: {pokemon['stats']['speed']}
 
-✅ Información obtenida exitosamente"""
+✅ Información obtenida exitosamente desde servidor remoto"""
+                    else:
+                        result = f"❌ MCP Pokémon: {api_result['error']}"
                 else:
-                    result = f"❌ MCP Pokémon: {api_result['error']}"
+                    result = f"❌ MCP Pokémon: Error HTTP {response.status_code} - Servidor no disponible"
             
             try:
                 log_interaction("mcp_pokemon", f"API Pokémon llamada: {input_lower}")
@@ -677,9 +694,8 @@ def show_menu():
     print("🤖 CHATBOT MCP - MENÚ PRINCIPAL")
     print("="*60)
     print("1. 🚀 Chat con MCP (Steam, Pokémon, Filesystem, Git)")
-    print("2. 🧪 Verificar Sistema MCP")
-    print("3. 📊 Estado del Sistema")
-    print("4. ❌ Salir")
+    print("2. 📊 Estado del Sistema")
+    print("3. ❌ Salir")
     print("="*60)
 
 def verify_system():
@@ -688,7 +704,7 @@ def verify_system():
     try:
         # Ejecutar verificación
         result = subprocess.run(
-            ["python", "final_verification.py"],
+            ["python3", "final_verification.py"],
             capture_output=True,
             text=True,
             timeout=30
@@ -795,8 +811,33 @@ def chat_with_mcp(mcp_manager):
         try:
             # Preparar prompt con contexto MCP si aplica
             enhanced_prompt = user_input
+            
+            # Detectar si la pregunta es sobre temas que los MCPs pueden manejar
+            pokemon_related = any(keyword in input_lower for keyword in ["pokemon", "pokémon", "pikachu", "charizard", "evolución", "tipo pokemon", "evolution", "pokemon info"])
+            steam_related = any(keyword in input_lower for keyword in ["steam", "juego", "usuario steam", "logros", "achievements", "información usuario", "estadísticas", "stats", "amigos", "friends", "wishlist", "deseados", "horas", "tiempo"])
+            
             if mcp_result:
-                enhanced_prompt = f"{user_input}\n\nContexto MCP: {mcp_result}\n\nResponde basándote en esta información MCP proporcionada."
+                # Verificar si el resultado MCP indica que no se encontró información
+                if ("no encontrado" in mcp_result.lower() or 
+                    "no disponible" in mcp_result.lower() or 
+                    "error" in mcp_result.lower() or
+                    "❌" in mcp_result):
+                    # MCP no encontró información, especificar fuente y sugerir internet
+                    if pokemon_related:
+                        enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se encontró información sobre este Pokémon en la base de datos MCP de Pokémon (servidor Heroku). El resultado MCP fue: {mcp_result}\n\nSi necesitas información actualizada sobre este Pokémon, puedes buscarla en internet usando herramientas de búsqueda web."
+                    elif steam_related:
+                        enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se encontró información sobre Steam en la API MCP de Steam local. El resultado MCP fue: {mcp_result}\n\nSi necesitas información actualizada sobre Steam, juegos o usuarios, puedes buscarla en internet usando herramientas de búsqueda web."
+                    else:
+                        enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se encontró información en los sistemas MCP disponibles. El resultado MCP fue: {mcp_result}\n\nSi necesitas información actualizada, puedes buscarla en internet usando herramientas de búsqueda web."
+                else:
+                    # MCP encontró información válida, usarla
+                    enhanced_prompt = f"{user_input}\n\nContexto MCP: {mcp_result}\n\nResponde basándote en esta información MCP proporcionada."
+            elif pokemon_related or steam_related:
+                # Si es sobre Pokémon o Steam pero no hay resultado MCP, especificar que no se encontró
+                if pokemon_related:
+                    enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se encontró información sobre este Pokémon en la base de datos MCP de Pokémon (servidor Heroku). Si necesitas información actualizada sobre este Pokémon, puedes buscarla en internet usando herramientas de búsqueda web."
+                elif steam_related:
+                    enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se encontró información sobre Steam en la API MCP de Steam local. Si necesitas información actualizada sobre Steam, juegos o usuarios, puedes buscarla en internet usando herramientas de búsqueda web."
             
             answer = ask_claude(enhanced_prompt, context)
             print(f"Claude: {answer}")
@@ -821,7 +862,7 @@ def main():
         show_menu()
         
         try:
-            choice = input("\nSelecciona una opción (1-4): ").strip()
+            choice = input("\nSelecciona una opción (1-3): ").strip()
             
             if choice == "1":
                 # Chat con MCP integrado
@@ -834,14 +875,10 @@ def main():
                 chat_with_mcp(mcp_manager)
                     
             elif choice == "2":
-                # Verificar sistema
-                verify_system()
-                
-            elif choice == "3":
                 # Estado del sistema
                 show_status()
                 
-            elif choice == "4":
+            elif choice == "3":
                 # Salir
                 print("\n👋 ¡Hasta luego!")
                 mcp_manager.stop_all_servers()

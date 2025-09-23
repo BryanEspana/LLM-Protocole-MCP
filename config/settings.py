@@ -30,8 +30,8 @@ MCP_SERVERS = {
     # MCP Remoto (HTTP)
     "remote": {
         "type": "remote",
-        "url": os.getenv("REMOTE_MCP_URL", "http://localhost:8000"),
-        "description": "Servidor MCP remoto de Pokémon",
+        "url": "https://pokemon-mcp-server-d676ba91272c.herokuapp.com",
+        "description": "Servidor MCP remoto de Pokémon desplegado en Heroku",
         "auto_start": False  # No se levanta, ya está en la nube
     }
 }

@@ -1,4 +1,0 @@
-# Dependencias para el Servidor MCP Remoto de Pokémon
-fastmcp>=0.2.0
-httpx>=0.25.0
-asyncio-compat>=0.1.0
