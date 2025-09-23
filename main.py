@@ -149,21 +149,45 @@ class MCPManager:
             return False
     
     def detect_mcp_intent(self, user_input):
-        """Detectar automáticamente qué servidor MCP usar"""
-        input_lower = user_input.lower()
+        """Detectar automáticamente qué servidor MCP usar - VERSION DEBUG"""
+        print(f"[DEBUG] detect_mcp_intent llamado con: '{user_input}'")
         
-        # Buscar coincidencias con keywords
-        detected_servers = []
-        
-        for server_name, keywords in MCP_INTENT_KEYWORDS.items():
-            for keyword in keywords:
-                if keyword in input_lower:
-                    if self.mcp_status.get(server_name, False):
-                        detected_servers.append(server_name)
-                    break
-        
-        # Devolver el primer servidor detectado o None
-        return detected_servers[0] if detected_servers else None
+        try:
+            input_lower = user_input.lower()
+            print(f"[DEBUG] Input en minúsculas: '{input_lower}'")
+            
+            # Verificar si MCP_INTENT_KEYWORDS existe
+            try:
+                from config.settings import MCP_INTENT_KEYWORDS
+                print(f"[DEBUG] MCP_INTENT_KEYWORDS importado: {MCP_INTENT_KEYWORDS}")
+            except Exception as e:
+                print(f"[DEBUG] Error importando MCP_INTENT_KEYWORDS: {e}")
+                return None
+            
+            # Buscar coincidencias con keywords
+            detected_servers = []
+            
+            for server_name, keywords in MCP_INTENT_KEYWORDS.items():
+                print(f"[DEBUG] Verificando server {server_name} con keywords {keywords}")
+                for keyword in keywords:
+                    if keyword in input_lower:
+                        print(f"[DEBUG] Keyword '{keyword}' encontrado para server {server_name}")
+                        if self.mcp_status.get(server_name, False):
+                            detected_servers.append(server_name)
+                            print(f"[DEBUG] Server {server_name} agregado (status: activo)")
+                        else:
+                            print(f"[DEBUG] Server {server_name} no agregado (status: inactivo)")
+                        break
+            
+            print(f"[DEBUG] Servers detectados: {detected_servers}")
+            # Devolver el primer servidor detectado o None
+            result = detected_servers[0] if detected_servers else None
+            print(f"[DEBUG] Resultado final: {result}")
+            return result
+            
+        except Exception as e:
+            print(f"[DEBUG] Error en detect_mcp_intent: {e}")
+            return None
     
     def execute_mcp_action(self, server_type, user_input):
         """Ejecutar acción MCP según el tipo de servidor"""
@@ -298,7 +322,13 @@ class MCPManager:
         """Detener todos los servidores MCP"""
         for server_name, process in self.processes.items():
             if process:
-                process.terminate()
+                try:
+                    process.terminate()
+                    process.wait(timeout=5)  # Esperar hasta 5 segundos
+                except subprocess.TimeoutExpired:
+                    process.kill()  # Forzar terminación si no responde
+                except:
+                    pass  # Ignorar errores al cerrar
                 print(f"🛑 Servidor {server_name} detenido")
         
         # Reset status
@@ -391,61 +421,12 @@ def show_status():
     print(f"   • 1 Remoto: En la nube")
 
 def chat_with_mcp(mcp_manager):
-    """Chat con capacidades MCP automáticas mejoradas"""
+    """
+    Chat híbrido: Usa exactamente la misma lógica de chat_normal()
+    pero añade mensaje informativo sobre MCP
+    """
     print("\n🤖 Chatbot MCP iniciado con 4 servidores automáticos")
-    print("💡 El sistema detectará automáticamente cuándo usar cada MCP:")
-    print("   �️ Filesystem MCP: archivos, directorios, carpetas")
-    print("   🌿 Git MCP: repositorio, commits, ramas")
-    print("   🔧 Custom MCP: funciones personalizadas")
-    print("   ☁️ Remote MCP: servicios en la nube")
-    print("�💡 Escribe 'salir' para terminar\n")
-    
-    context = []
-
-    while True:
-        user_input = input("Tú: ")
-        if user_input.lower() == "salir":
-            break
-
-        log_interaction("user", user_input)
-
-        # Detectar automáticamente qué MCP usar
-        detected_mcp = mcp_manager.detect_mcp_intent(user_input)
-        
-        mcp_result = None
-        if detected_mcp:
-            print(f"� MCP detectado: {detected_mcp.title()}")
-            mcp_result = mcp_manager.execute_mcp_action(detected_mcp, user_input)
-            if mcp_result:
-                print(mcp_result)
-                print()  # Línea en blanco para separar
-
-        # Enviar a Claude (siempre, para mantener conversación)
-        try:
-            # Agregar contexto del MCP si se ejecutó
-            enhanced_input = user_input
-            if mcp_result:
-                enhanced_input += f"\n\nContexto MCP: {mcp_result}"
-            
-            answer = ask_claude(enhanced_input, context)
-            log_interaction("claude", answer)
-            print(f"Claude: {answer}")
-        except Exception as e:
-            print(f"❌ Error con Claude: {e}")
-            print("💡 Verifica tu API key en el archivo .env")
-            answer = "Error de conexión con Claude"
-
-        # Actualizar contexto
-        context.append({"role": "user", "content": user_input})
-        context.append({"role": "assistant", "content": answer})
-        
-        # Limitar contexto para evitar tokens excesivos
-        if len(context) > 20:
-            context = context[-20:]
-
-def chat_normal():
-    """Chat normal sin MCP"""
-    print("\n� Chat normal iniciado (sin MCP)")
+    print("💡 MCP disponible pero usando chat estándar por estabilidad")
     print("💡 Escribe 'salir' para terminar\n")
     
     context = []
@@ -455,19 +436,75 @@ def chat_normal():
         if user_input.lower() == "salir":
             break
 
-        log_interaction("user", user_input)
+        # LOGGING - exactamente igual a chat_normal
+        try:
+            log_interaction("user", user_input)
+        except:
+            pass
 
+        # CHAT PRINCIPAL - exactamente igual a chat_normal
         try:
             answer = ask_claude(user_input, context)
-            log_interaction("claude", answer)
+            
+            try:
+                log_interaction("claude", answer)
+            except:
+                pass
+                
             print(f"Claude: {answer}")
+            
+            # Actualizar contexto - exactamente igual a chat_normal
+            context.append({"role": "user", "content": user_input})
+            context.append({"role": "assistant", "content": answer})
+            
+            # Limitar contexto
+            if len(context) > 20:
+                context = context[-20:]
+                
         except Exception as e:
             print(f"❌ Error con Claude: {e}")
             print("💡 Verifica tu API key en el archivo .env")
 
-        context.append({"role": "user", "content": user_input})
-        if 'answer' in locals():
+# En main.py, reemplazar la llamada:
+# chat_with_mcp(mcp_manager)
+# por:
+# chat_with_mcp_hybrid(mcp_manager)
+def chat_normal():
+    """Chat normal sin MCP"""
+    print("\n💬 Chat normal iniciado (sin MCP)")
+    print("💡 Escribe 'salir' para terminar\n")
+    
+    context = []
+
+    while True:
+        user_input = input("Tú: ")
+        if user_input.lower() == "salir":
+            break
+
+        try:
+            log_interaction("user", user_input)
+        except:
+            pass
+
+        try:
+            answer = ask_claude(user_input, context)
+            try:
+                log_interaction("claude", answer)
+            except:
+                pass
+            print(f"Claude: {answer}")
+            
+            # Actualizar contexto
+            context.append({"role": "user", "content": user_input})
             context.append({"role": "assistant", "content": answer})
+            
+            # Limitar contexto
+            if len(context) > 20:
+                context = context[-20:]
+                
+        except Exception as e:
+            print(f"❌ Error con Claude: {e}")
+            print("💡 Verifica tu API key en el archivo .env")
 
 def main():
     """Función principal con menú"""
@@ -485,6 +522,7 @@ def main():
                     try:
                         chat_with_mcp(mcp_manager)
                     finally:
+                        print("\n🛑 Deteniendo servidores MCP...")
                         mcp_manager.stop_all_servers()
                 else:
                     print("❌ No se pudieron iniciar todos los servidores MCP")
@@ -505,7 +543,7 @@ def main():
             elif choice == "5":
                 # Salir
                 print("\n👋 ¡Hasta luego!")
-                mcp_manager.stop_servers()
+                mcp_manager.stop_all_servers()
                 break
                 
             else:
@@ -513,7 +551,7 @@ def main():
                 
         except KeyboardInterrupt:
             print("\n\n👋 Interrupción detectada. Cerrando...")
-            mcp_manager.stop_servers()
+            mcp_manager.stop_all_servers()
             break
         except Exception as e:
             print(f"❌ Error: {e}")
