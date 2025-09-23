@@ -77,34 +77,34 @@ proyecto-mcp-chatbot/
 
 ### Probar conexión con Anthropic
 ```bash
-python test_connection.py
+python3 test_connection.py
 ```
 
 ### Ejecutar chatbot principal
 ```bash
-python main.py
+python3 main.py
 ```
 
 ### Probar servidor filesystem
 ```bash
-python test_filesystem_server.py
+python3 test_filesystem_server.py
 ```
 
 ### Probar servidor Git
 ```bash
-python test_git_server.py
+python3 test_git_server.py
 ```
 
 ### Ejecutar servidor filesystem
 ```bash
-python -m servers.filesystem_server /ruta/permitida1 /ruta/permitida2
+python3 -m servers.filesystem_server /ruta/permitida1 /ruta/permitida2
 ```
 
 ### Ejecutar servidor Git
 ```bash
-python -m servers.git_server --repository /ruta/al/repositorio
+python3 -m servers.git_server --repository /ruta/al/repositorio
 # o para usar el repositorio actual:
-python -m servers.git_server
+python3 -m servers.git_server
 ```
 
 ## 📋 Próximos Pasos Disponibles

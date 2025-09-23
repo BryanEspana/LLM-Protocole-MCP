@@ -40,13 +40,18 @@ MCP_SERVERS = {
 MCP_INTENT_KEYWORDS = {
     "filesystem": [
         "crear archivo", "leer archivo", "escribir archivo", "editar archivo",
-        "listar archivos", "buscar archivo", "eliminar archivo", "directorio",
-        "carpeta", "file", "folder", "directory"
+        "listar archivos", "mostrar archivos", "ver archivos", "buscar archivo", 
+        "eliminar archivo", "borrar archivo", "directorio", "carpeta", 
+        "crear directorio", "crear carpeta", "abrir archivo", "file", "folder", 
+        "directory", "archivo", "archivos"
     ],
     "git": [
         "git status", "git commit", "git diff", "git log", "git branch",
-        "repositorio", "commit", "rama", "cambios", "git", "repository",
-        "branch", "merge", "pull", "push"
+        "hacer commit", "realizar commit", "estado git", "historial git",
+        "repositorio", "commit", "rama", "ramas", "cambios", "git", "repository",
+        "branch", "merge", "pull", "push", "add", "agregar", "checkout", 
+        "cambiar", "crear rama", "nueva rama", "reset", "deshacer", "commits",
+        "diferencias", "estado", "log", "historial"
     ],
     "steam": [
         "steam", "juego", "juegos", "usuario steam", "perfil steam", 

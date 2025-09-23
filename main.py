@@ -193,80 +193,315 @@ class MCPManager:
         """Ejecutar acciones del filesystem MCP"""
         input_lower = user_input.lower()
         
-        if "crear archivo" in input_lower:
-            try:
-                from servers.filesystem_server.server import set_allowed_directories
-                test_dir = Path("./test_files")
-                set_allowed_directories([test_dir])
-                
-                # Extraer nombre del archivo o usar default
+        try:
+            # Configurar directorios permitidos
+            from servers.filesystem_server.server import set_allowed_directories
+            test_dir = Path("./test_files")
+            documents_dir = Path("./documents")
+            set_allowed_directories([test_dir, documents_dir])
+            
+            if ("crear archivo" in input_lower or "crea archivo" in input_lower or "escribir archivo" in input_lower or 
+                ("crea" in input_lower and "archivo" in input_lower) or ("crear" in input_lower and "archivo" in input_lower)):
+                # Extraer nombre del archivo y contenido
                 filename = "nuevo_archivo.txt"
-                if "archivo" in input_lower:
-                    words = user_input.split()
-                    for i, word in enumerate(words):
-                        if "archivo" in word.lower() and i + 1 < len(words):
-                            potential_name = words[i + 1]
-                            if not potential_name.startswith(("el", "la", "de", "en")):
-                                filename = potential_name if "." in potential_name else f"{potential_name}.txt"
+                content = f"Archivo creado automáticamente por MCP\nFecha: {time.strftime('%Y-%m-%d %H:%M:%S')}\nSolicitud: {user_input}"
+                
+                # Buscar nombre de archivo en el input
+                words = user_input.split()
+                for i, word in enumerate(words):
+                    if "archivo" in word.lower() and i + 1 < len(words):
+                        potential_name = words[i + 1]
+                        if not potential_name.startswith(("el", "la", "de", "en", "con", "que", "llamado")):
+                            filename = potential_name if "." in potential_name else f"{potential_name}.txt"
                             break
                 
+                # Buscar también después de "llamado"
+                if filename == "nuevo_archivo.txt":
+                    for i, word in enumerate(words):
+                        if word.lower() == "llamado" and i + 1 < len(words):
+                            filename = words[i + 1]
+                            if not "." in filename:
+                                filename += ".txt"
+                            break
+                
+                # Buscar contenido específico si se menciona
+                if "contenido" in input_lower or "texto" in input_lower or "diga" in input_lower:
+                    # Extraer contenido después de "contenido", "texto" o "diga"
+                    content_start = -1
+                    for i, word in enumerate(words):
+                        if word.lower() in ["contenido", "texto", "diga"] and i + 1 < len(words):
+                            content_start = i + 1
+                            break
+                    
+                    if content_start != -1:
+                        content_words = words[content_start:]
+                        # Limitar el contenido hasta encontrar palabras que indican fin del contenido
+                        end_words = ["en", "del", "de", "la", "el", "con", "para", "por", "raiz", "proyecto"]
+                        limited_words = []
+                        for word in content_words:
+                            if word.lower() in end_words:
+                                break
+                            limited_words.append(word)
+                        
+                        if limited_words:
+                            content = " ".join(limited_words)
+                        else:
+                            content = " ".join(content_words)
+                        
+                        # Limpiar comillas si las hay
+                        content = content.strip('"\'')
+                
                 file_path = test_dir / filename
-                content = f"Archivo creado automáticamente por MCP\nFecha: {time.strftime('%Y-%m-%d %H:%M:%S')}\nSolicitud: {user_input}"
                 file_path.write_text(content, encoding='utf-8')
                 
-                result = f"📁 MCP Filesystem: Archivo '{filename}' creado en test_files/"
+                result = f"📁 MCP Filesystem: Archivo '{filename}' creado exitosamente en test_files/\nContenido: {content[:100]}{'...' if len(content) > 100 else ''}"
                 log_interaction("mcp_filesystem", f"Archivo creado: {filename}")
                 return result
-            except Exception as e:
-                return f"❌ Error MCP Filesystem: {e}"
-        
-        elif "listar" in input_lower or "mostrar archivos" in input_lower:
-            try:
-                test_dir = Path("./test_files")
+            
+            elif "listar" in input_lower or "mostrar archivos" in input_lower or "ver archivos" in input_lower:
                 files = list(test_dir.glob("*"))
                 file_list = [f.name for f in files if f.is_file()]
+                dir_list = [f.name for f in files if f.is_dir()]
                 
-                result = f"📁 MCP Filesystem: Archivos encontrados: {', '.join(file_list) if file_list else 'No hay archivos'}"
-                log_interaction("mcp_filesystem", f"Listado de archivos: {len(file_list)} archivos")
+                result = f"📁 MCP Filesystem: Contenido de test_files/\n"
+                if file_list:
+                    result += f"Archivos ({len(file_list)}): {', '.join(file_list)}\n"
+                if dir_list:
+                    result += f"Directorios ({len(dir_list)}): {', '.join(dir_list)}\n"
+                if not file_list and not dir_list:
+                    result += "Directorio vacío"
+                
+                log_interaction("mcp_filesystem", f"Listado: {len(file_list)} archivos, {len(dir_list)} directorios")
                 return result
-            except Exception as e:
-                return f"❌ Error MCP Filesystem: {e}"
+            
+            elif "leer archivo" in input_lower or "abrir archivo" in input_lower:
+                # Buscar nombre de archivo a leer
+                filename = None
+                words = user_input.split()
+                for i, word in enumerate(words):
+                    if "archivo" in word.lower() and i + 1 < len(words):
+                        filename = words[i + 1]
+                        break
+                
+                if not filename:
+                    return "❌ MCP Filesystem: No especificaste qué archivo leer"
+                
+                file_path = test_dir / filename
+                if not file_path.exists():
+                    return f"❌ MCP Filesystem: Archivo '{filename}' no encontrado en test_files/"
+                
+                content = file_path.read_text(encoding='utf-8')
+                result = f"📁 MCP Filesystem: Contenido de '{filename}':\n{content}"
+                log_interaction("mcp_filesystem", f"Archivo leído: {filename}")
+                return result
+            
+            elif "eliminar archivo" in input_lower or "borrar archivo" in input_lower:
+                # Buscar nombre de archivo a eliminar
+                filename = None
+                words = user_input.split()
+                for i, word in enumerate(words):
+                    if "archivo" in word.lower() and i + 1 < len(words):
+                        filename = words[i + 1]
+                        break
+                
+                if not filename:
+                    return "❌ MCP Filesystem: No especificaste qué archivo eliminar"
+                
+                file_path = test_dir / filename
+                if not file_path.exists():
+                    return f"❌ MCP Filesystem: Archivo '{filename}' no encontrado en test_files/"
+                
+                file_path.unlink()
+                result = f"📁 MCP Filesystem: Archivo '{filename}' eliminado exitosamente"
+                log_interaction("mcp_filesystem", f"Archivo eliminado: {filename}")
+                return result
+            
+            elif "crear directorio" in input_lower or "crear carpeta" in input_lower:
+                # Buscar nombre de directorio a crear
+                dirname = None
+                words = user_input.split()
+                for i, word in enumerate(words):
+                    if word.lower() in ["directorio", "carpeta"] and i + 1 < len(words):
+                        dirname = words[i + 1]
+                        break
+                
+                if not dirname:
+                    return "❌ MCP Filesystem: No especificaste el nombre del directorio"
+                
+                dir_path = test_dir / dirname
+                dir_path.mkdir(exist_ok=True)
+                result = f"📁 MCP Filesystem: Directorio '{dirname}' creado exitosamente en test_files/"
+                log_interaction("mcp_filesystem", f"Directorio creado: {dirname}")
+                return result
+            
+            else:
+                return """📁 MCP Filesystem: Comandos disponibles:
+• "crear archivo [nombre]" - Crear archivo nuevo
+• "escribir archivo [nombre] con contenido [texto]" - Crear archivo con contenido específico
+• "listar archivos" - Ver archivos en test_files/
+• "leer archivo [nombre]" - Leer contenido de archivo
+• "eliminar archivo [nombre]" - Eliminar archivo
+• "crear directorio [nombre]" - Crear nueva carpeta"""
         
-        return "📁 MCP Filesystem: Acción no reconocida"
+        except Exception as e:
+            return f"❌ Error MCP Filesystem: {e}"
     
     def _execute_git_action(self, user_input):
         """Ejecutar acciones del git MCP"""
         input_lower = user_input.lower()
         
-        if "status" in input_lower:
-            try:
-                import git
-                repo = git.Repo(".")
+        try:
+            import git
+            repo = git.Repo(".")
+            
+            if "status" in input_lower or "estado" in input_lower:
                 status = repo.git.status()
-                
-                result = f"🌿 MCP Git Status:\n{status[:200]}..."
+                result = f"🌿 MCP Git Status:\n{status}"
                 log_interaction("mcp_git", "Git status ejecutado")
                 return result
-            except Exception as e:
-                return f"❌ Error MCP Git: {e}"
-        
-        elif "log" in input_lower or "commits" in input_lower:
-            try:
-                import git
-                repo = git.Repo(".")
-                commits = list(repo.iter_commits(max_count=3))
+            
+            elif "log" in input_lower or "commits" in input_lower or "historial" in input_lower:
+                # Extraer número de commits si se especifica
+                max_count = 5
+                words = user_input.split()
+                for i, word in enumerate(words):
+                    if word.isdigit() and i > 0 and words[i-1].lower() in ["ultimos", "últimos", "last"]:
+                        max_count = int(word)
+                        break
                 
+                commits = list(repo.iter_commits(max_count=max_count))
                 commit_info = []
                 for commit in commits:
                     commit_info.append(f"• {commit.hexsha[:8]}: {commit.message.strip()}")
                 
-                result = f"🌿 MCP Git Log (últimos 3 commits):\n" + "\n".join(commit_info)
+                result = f"🌿 MCP Git Log (últimos {len(commits)} commits):\n" + "\n".join(commit_info)
                 log_interaction("mcp_git", f"Git log ejecutado: {len(commits)} commits")
                 return result
-            except Exception as e:
-                return f"❌ Error MCP Git: {e}"
+            
+            elif "commit" in input_lower and ("hacer" in input_lower or "realizar" in input_lower):
+                # Extraer mensaje de commit
+                message = "Commit realizado por MCP"
+                words = user_input.split()
+                
+                # Buscar mensaje después de "commit" o "mensaje"
+                message_start = -1
+                for i, word in enumerate(words):
+                    if word.lower() in ["commit", "mensaje"] and i + 1 < len(words):
+                        message_start = i + 1
+                        break
+                
+                if message_start != -1:
+                    message = " ".join(words[message_start:])
+                
+                # Hacer add de todos los cambios
+                repo.git.add(".")
+                
+                # Hacer commit
+                commit = repo.index.commit(message)
+                
+                result = f"🌿 MCP Git: Commit realizado exitosamente\nHash: {commit.hexsha[:8]}\nMensaje: {message}"
+                log_interaction("mcp_git", f"Commit realizado: {message[:50]}")
+                return result
+            
+            elif "add" in input_lower or "agregar" in input_lower:
+                # Extraer archivos a agregar
+                files = ["."]  # Por defecto agregar todos
+                words = user_input.split()
+                
+                # Buscar archivos específicos después de "add" o "agregar"
+                add_start = -1
+                for i, word in enumerate(words):
+                    if word.lower() in ["add", "agregar"] and i + 1 < len(words):
+                        add_start = i + 1
+                        break
+                
+                if add_start != -1:
+                    potential_files = words[add_start:]
+                    if potential_files and potential_files[0] != "todos" and potential_files[0] != "all":
+                        files = potential_files
+                
+                repo.git.add(files)
+                files_str = "todos los archivos" if files == ["."] else ", ".join(files)
+                result = f"🌿 MCP Git: Archivos agregados al staging area: {files_str}"
+                log_interaction("mcp_git", f"Git add ejecutado: {files_str}")
+                return result
+            
+            elif "branch" in input_lower or "rama" in input_lower:
+                if "crear" in input_lower or "nueva" in input_lower:
+                    # Crear nueva rama
+                    branch_name = None
+                    words = user_input.split()
+                    for i, word in enumerate(words):
+                        if word.lower() in ["rama", "branch"] and i + 1 < len(words):
+                            branch_name = words[i + 1]
+                            break
+                    
+                    if not branch_name:
+                        return "❌ MCP Git: No especificaste el nombre de la rama"
+                    
+                    repo.create_head(branch_name)
+                    result = f"🌿 MCP Git: Rama '{branch_name}' creada exitosamente"
+                    log_interaction("mcp_git", f"Rama creada: {branch_name}")
+                    return result
+                else:
+                    # Listar ramas
+                    branches = [branch.name for branch in repo.branches]
+                    current_branch = repo.active_branch.name
+                    
+                    result = f"🌿 MCP Git: Ramas disponibles:\n"
+                    for branch in branches:
+                        marker = " (actual)" if branch == current_branch else ""
+                        result += f"• {branch}{marker}\n"
+                    
+                    log_interaction("mcp_git", f"Ramas listadas: {len(branches)} ramas")
+                    return result
+            
+            elif "checkout" in input_lower or "cambiar" in input_lower:
+                # Cambiar de rama
+                branch_name = None
+                words = user_input.split()
+                for i, word in enumerate(words):
+                    if word.lower() in ["checkout", "cambiar", "a"] and i + 1 < len(words):
+                        branch_name = words[i + 1]
+                        break
+                
+                if not branch_name:
+                    return "❌ MCP Git: No especificaste a qué rama cambiar"
+                
+                repo.git.checkout(branch_name)
+                result = f"🌿 MCP Git: Cambiado a la rama '{branch_name}'"
+                log_interaction("mcp_git", f"Checkout a: {branch_name}")
+                return result
+            
+            elif "diff" in input_lower or "cambios" in input_lower or "diferencias" in input_lower:
+                diff = repo.git.diff()
+                if diff:
+                    result = f"🌿 MCP Git: Cambios no staged:\n{diff[:500]}{'...' if len(diff) > 500 else ''}"
+                else:
+                    result = "🌿 MCP Git: No hay cambios pendientes"
+                log_interaction("mcp_git", "Git diff ejecutado")
+                return result
+            
+            elif "reset" in input_lower or "deshacer" in input_lower:
+                repo.index.reset()
+                result = "🌿 MCP Git: Cambios staged deshechos (reset)"
+                log_interaction("mcp_git", "Git reset ejecutado")
+                return result
+            
+            else:
+                return """🌿 MCP Git: Comandos disponibles:
+• "git status" - Ver estado del repositorio
+• "git log" - Ver historial de commits
+• "hacer commit [mensaje]" - Crear commit con mensaje
+• "git add [archivos]" - Agregar archivos al staging
+• "crear rama [nombre]" - Crear nueva rama
+• "git branch" - Listar ramas
+• "cambiar a [rama]" - Cambiar de rama
+• "git diff" - Ver cambios pendientes
+• "git reset" - Deshacer cambios staged"""
         
-        return "🌿 MCP Git: Acción no reconocida"
+        except Exception as e:
+            return f"❌ Error MCP Git: {e}"
     
     def _execute_steam_action(self, user_input):
         """Ejecutar acciones del servidor Steam MCP usando API real"""
@@ -797,13 +1032,9 @@ def chat_with_mcp(mcp_manager):
                 mcp_result = mcp_manager.execute_mcp_action("steam", user_input)
             elif any(keyword in input_lower for keyword in ["pokemon", "pokémon", "pikachu", "charizard", "evolución", "tipo pokemon", "evolution", "pokemon info"]):
                 mcp_result = mcp_manager.execute_mcp_action("remote", user_input)
-            elif "crear archivo" in input_lower:
+            elif any(keyword in input_lower for keyword in ["crear archivo", "crea archivo", "leer archivo", "escribir archivo", "listar archivos", "mostrar archivos", "ver archivos", "eliminar archivo", "borrar archivo", "crear directorio", "crear carpeta", "abrir archivo", "archivo", "archivos", "directorio", "carpeta"]):
                 mcp_result = mcp_manager.execute_mcp_action("filesystem", user_input)
-            elif "listar archivos" in input_lower:
-                mcp_result = mcp_manager.execute_mcp_action("filesystem", user_input)
-            elif "git status" in input_lower:
-                mcp_result = mcp_manager.execute_mcp_action("git", user_input)
-            elif "git log" in input_lower:
+            elif any(keyword in input_lower for keyword in ["git", "commit", "rama", "ramas", "cambios", "repositorio", "repository", "branch", "add", "agregar", "checkout", "cambiar", "reset", "deshacer", "commits", "diferencias", "estado", "log", "historial"]):
                 mcp_result = mcp_manager.execute_mcp_action("git", user_input)
         except Exception as e:
             pass  # Silenciar errores MCP
@@ -815,6 +1046,8 @@ def chat_with_mcp(mcp_manager):
             # Detectar si la pregunta es sobre temas que los MCPs pueden manejar
             pokemon_related = any(keyword in input_lower for keyword in ["pokemon", "pokémon", "pikachu", "charizard", "evolución", "tipo pokemon", "evolution", "pokemon info"])
             steam_related = any(keyword in input_lower for keyword in ["steam", "juego", "usuario steam", "logros", "achievements", "información usuario", "estadísticas", "stats", "amigos", "friends", "wishlist", "deseados", "horas", "tiempo"])
+            filesystem_related = any(keyword in input_lower for keyword in ["crear archivo", "crea archivo", "leer archivo", "escribir archivo", "listar archivos", "mostrar archivos", "ver archivos", "eliminar archivo", "borrar archivo", "crear directorio", "crear carpeta", "abrir archivo", "archivo", "archivos", "directorio", "carpeta"])
+            git_related = any(keyword in input_lower for keyword in ["git", "commit", "rama", "ramas", "cambios", "repositorio", "repository", "branch", "add", "agregar", "checkout", "cambiar", "reset", "deshacer", "commits", "diferencias", "estado", "log", "historial"])
             
             if mcp_result:
                 # Verificar si el resultado MCP indica que no se encontró información
@@ -827,17 +1060,25 @@ def chat_with_mcp(mcp_manager):
                         enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se encontró información sobre este Pokémon en la base de datos MCP de Pokémon (servidor Heroku). El resultado MCP fue: {mcp_result}\n\nSi necesitas información actualizada sobre este Pokémon, puedes buscarla en internet usando herramientas de búsqueda web."
                     elif steam_related:
                         enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se encontró información sobre Steam en la API MCP de Steam local. El resultado MCP fue: {mcp_result}\n\nSi necesitas información actualizada sobre Steam, juegos o usuarios, puedes buscarla en internet usando herramientas de búsqueda web."
+                    elif filesystem_related:
+                        enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se pudo realizar la operación de archivos en el sistema MCP de filesystem local. El resultado MCP fue: {mcp_result}\n\nSi necesitas realizar operaciones de archivos, puedes usar herramientas de búsqueda web para encontrar alternativas."
+                    elif git_related:
+                        enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se pudo realizar la operación de Git en el sistema MCP de Git local. El resultado MCP fue: {mcp_result}\n\nSi necesitas información sobre Git, puedes buscarla en internet usando herramientas de búsqueda web."
                     else:
                         enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se encontró información en los sistemas MCP disponibles. El resultado MCP fue: {mcp_result}\n\nSi necesitas información actualizada, puedes buscarla en internet usando herramientas de búsqueda web."
                 else:
                     # MCP encontró información válida, usarla
                     enhanced_prompt = f"{user_input}\n\nContexto MCP: {mcp_result}\n\nResponde basándote en esta información MCP proporcionada."
-            elif pokemon_related or steam_related:
-                # Si es sobre Pokémon o Steam pero no hay resultado MCP, especificar que no se encontró
+            elif pokemon_related or steam_related or filesystem_related or git_related:
+                # Si es sobre temas MCP pero no hay resultado MCP, especificar que no se encontró
                 if pokemon_related:
                     enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se encontró información sobre este Pokémon en la base de datos MCP de Pokémon (servidor Heroku). Si necesitas información actualizada sobre este Pokémon, puedes buscarla en internet usando herramientas de búsqueda web."
                 elif steam_related:
                     enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se encontró información sobre Steam en la API MCP de Steam local. Si necesitas información actualizada sobre Steam, juegos o usuarios, puedes buscarla en internet usando herramientas de búsqueda web."
+                elif filesystem_related:
+                    enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se pudo realizar la operación de archivos en el sistema MCP de filesystem local. Si necesitas realizar operaciones de archivos, puedes usar herramientas de búsqueda web para encontrar alternativas."
+                elif git_related:
+                    enhanced_prompt = f"{user_input}\n\nIMPORTANTE: No se pudo realizar la operación de Git en el sistema MCP de Git local. Si necesitas información sobre Git, puedes buscarla en internet usando herramientas de búsqueda web."
             
             answer = ask_claude(enhanced_prompt, context)
             print(f"Claude: {answer}")
