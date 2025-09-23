@@ -32,14 +32,11 @@ def ask_claude(prompt, context=[]):
     messages.append({"role": "user", "content": clean_prompt})
     
     try:
-        print(f"[DEBUG] Enviando {len(messages)} mensajes a Claude...")
         response = client.messages.create(
             model="claude-3-haiku-20240307",
             max_tokens=300,
             messages=messages
         )
-        print(f"[DEBUG] Respuesta recibida de Claude")
         return response.content[0].text
     except Exception as e:
-        print(f"[DEBUG] Error en API: {e}")
         raise Exception(f"Error en API de Claude: {e}")

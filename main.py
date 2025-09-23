@@ -276,6 +276,7 @@ class MCPManager:
         # Llamar a la API real de Steam usando el helper
         try:
             from steam_api_helper import call_steam_api_sync
+            import re
             
             # Steam ID de ejemplo (del Postman collection)
             example_steamid = "76561199025190000"
@@ -317,13 +318,18 @@ class MCPManager:
                         games = api_result['response']['games']
                         game_count = len(games)
                         
+                        # Calcular tiempo total jugado
+                        total_minutes = sum(game.get('playtime_forever', 0) for game in games)
+                        total_hours = total_minutes // 60
+                        
                         # Mostrar algunos juegos como ejemplo
                         sample_games = games[:5] if len(games) > 5 else games
-                        games_list = "\n".join([f"• {game.get('name', 'N/A')} (App ID: {game.get('appid', 'N/A')})" for game in sample_games])
+                        games_list = "\n".join([f"• {game.get('name', 'N/A')} ({game.get('playtime_forever', 0)} min)" for game in sample_games])
                         
                         result = f"""🎮 MCP Steam: Biblioteca de juegos obtenida
 
 📚 Total de juegos: {game_count}
+⏱️ Tiempo total jugado: {total_hours} horas
 
 🎯 Algunos juegos (primeros 5):
 {games_list}
@@ -332,6 +338,125 @@ class MCPManager:
                     else:
                         result = f"🎮 MCP Steam: Respuesta inesperada: {api_result}"
             
+            elif any(keyword in input_lower for keyword in ["estadísticas", "stats", "nivel"]):
+                # Obtener estadísticas del jugador
+                api_result = call_steam_api_sync("get_player_stats", example_steamid)
+                
+                if "error" in api_result:
+                    result = f"🎮 MCP Steam: {api_result['error']}\n\n💡 Asegúrate de tener configurada tu STEAM_API_KEY en el archivo .env"
+                else:
+                    if 'response' in api_result:
+                        level = api_result['response'].get('player_level', 'N/A')
+                        result = f"""🎮 MCP Steam: Estadísticas del jugador obtenidas
+
+📊 Nivel de Steam: {level}
+🆔 Steam ID: {example_steamid}
+
+✅ API de Steam funcionando correctamente"""
+                    else:
+                        result = f"🎮 MCP Steam: Respuesta inesperada: {api_result}"
+            
+            elif any(keyword in input_lower for keyword in ["amigos", "friends", "lista amigos"]):
+                # Obtener lista de amigos
+                api_result = call_steam_api_sync("get_friends_list", example_steamid)
+                
+                if "error" in api_result:
+                    result = f"🎮 MCP Steam: {api_result['error']}\n\n💡 El perfil debe ser público para ver amigos"
+                else:
+                    if 'friendslist' in api_result and 'friends' in api_result['friendslist']:
+                        friends = api_result['friendslist']['friends']
+                        friends_count = len(friends)
+                        
+                        # Mostrar algunos amigos como ejemplo
+                        sample_friends = friends[:5] if len(friends) > 5 else friends
+                        friends_list = "\n".join([f"• Steam ID: {friend.get('steamid', 'N/A')}" for friend in sample_friends])
+                        
+                        result = f"""🎮 MCP Steam: Lista de amigos obtenida
+
+👥 Total de amigos: {friends_count}
+
+🎯 Algunos amigos (primeros 5):
+{friends_list}
+
+✅ API de Steam funcionando correctamente
+💡 Para ver nombres, necesitarías otra llamada a GetPlayerSummaries"""
+                    else:
+                        result = f"🎮 MCP Steam: Respuesta inesperada: {api_result}"
+            
+            elif any(keyword in input_lower for keyword in ["wishlist", "deseados", "lista deseos"]):
+                # Obtener wishlist
+                api_result = call_steam_api_sync("get_wishlist", example_steamid)
+                
+                if "error" in api_result:
+                    result = f"🎮 MCP Steam: {api_result['error']}\n\n💡 El perfil debe ser público para ver la wishlist"
+                else:
+                    if api_result:  # La wishlist devuelve un dict con app IDs como keys
+                        wishlist_count = len(api_result)
+                        
+                        # Mostrar algunos juegos deseados
+                        sample_items = list(api_result.items())[:5]
+                        wishlist_list = "\n".join([f"• App ID: {app_id} - {info.get('name', 'Nombre no disponible')}" for app_id, info in sample_items])
+                        
+                        result = f"""🎮 MCP Steam: Lista de juegos deseados obtenida
+
+🎯 Total de juegos en wishlist: {wishlist_count}
+
+💝 Algunos juegos deseados (primeros 5):
+{wishlist_list}
+
+✅ API de Steam funcionando correctamente"""
+                    else:
+                        result = "🎮 MCP Steam: La wishlist está vacía o no es accesible"
+            
+            elif any(keyword in input_lower for keyword in ["horas", "tiempo", "jugado", "llevo"]) and any(word in input_lower for word in ["en", "de", "del"]):
+                # Detectar pregunta sobre horas de un juego específico
+                # Patrones como: "cuantas horas llevo en X", "tiempo jugado de X", etc.
+                
+                # Extraer nombre del juego usando regex
+                patterns = [
+                    r"(?:horas|tiempo).*?(?:en|de|del)\s+([^?]+?)(?:\?|$)",
+                    r"(?:llevo|jugado).*?(?:en|de|del)\s+([^?]+?)(?:\?|$)",
+                    r"(?:cuant[oa]s?).*?(?:horas|tiempo).*?(?:en|de|del)\s+([^?]+?)(?:\?|$)"
+                ]
+                
+                game_name = None
+                for pattern in patterns:
+                    match = re.search(pattern, input_lower, re.IGNORECASE)
+                    if match:
+                        game_name = match.group(1).strip()
+                        break
+                
+                if game_name:
+                    # Limpiar el nombre del juego
+                    game_name = game_name.replace("el juego", "").replace("juego", "").strip()
+                    
+                    # Llamar a la API para buscar el juego
+                    api_result = call_steam_api_sync("get_game_playtime", example_steamid, game_name)
+                    
+                    if "error" in api_result:
+                        result = f"🎮 MCP Steam: {api_result['error']}"
+                    else:
+                        hours = api_result.get('playtime_hours', 0)
+                        minutes = api_result.get('playtime_minutes', 0)
+                        actual_name = api_result.get('game_name', game_name)
+                        recent_minutes = api_result.get('playtime_2weeks', 0)
+                        
+                        result = f"""🎮 MCP Steam: Tiempo de juego encontrado
+
+🎯 Juego: {actual_name}
+⏱️ Tiempo total jugado: {hours} horas ({minutes} minutos)
+📅 Últimas 2 semanas: {recent_minutes} minutos
+
+✅ Información obtenida correctamente"""
+                else:
+                    result = """🎮 MCP Steam: No pude identificar el nombre del juego.
+
+💡 Intenta preguntar así:
+- "¿Cuántas horas llevo en Counter-Strike?"
+- "Tiempo jugado de Dota 2"
+- "Horas en Hollow Knight"
+"""
+            
             else:
                 # Información general
                 result = """🎮 MCP Steam: Servidor Steam MCP activo con API real.
@@ -339,14 +464,22 @@ class MCPManager:
 ✅ Conexión a API de Steam establecida
 📡 Funciones disponibles y funcionando:
 • Información de usuarios Steam
-• Biblioteca de juegos
+• Biblioteca de juegos con tiempo jugado
+• Estadísticas y nivel del jugador
+• Lista de amigos
+• Wishlist (juegos deseados)
+• Tiempo específico por juego (NUEVO!)
 • Juegos jugados recientemente
-• Logros y estadísticas
-• Noticias de juegos
+• Logros y noticias de juegos
 
-💡 Prueba comandos como:
+💡 Comandos disponibles:
 - "información de mi usuario steam"
 - "mis juegos de steam"
+- "estadísticas steam" / "mi nivel steam"
+- "mis amigos steam" / "lista de amigos"
+- "mi wishlist" / "juegos deseados"
+- "¿Cuántas horas llevo en [nombre del juego]?" (NUEVO!)
+- "tiempo jugado de [nombre del juego]" (NUEVO!)
 
 🔑 Nota: Usando Steam ID de ejemplo: 76561199025190000"""
             
@@ -486,28 +619,18 @@ def show_status():
     print(f"   • 1 Remoto: En la nube")
 
 def chat_with_mcp(mcp_manager):
-    """Chat con MCP - DEBUGGING VERSION"""
+    """Chat con MCP"""
     print("\n🤖 Chatbot MCP iniciado")
     print("💡 Escribe 'salir' para terminar\n")
     
     context = []
-    counter = 0
     
     while True:
-        counter += 1
-        print(f"🔄 Iteración {counter} - Esperando input...")
-        
         try:
             user_input = input("Tú: ")
-            print("DEBUG: Input recibido correctamente")
-        except Exception as e:
-            print(f"❌ Error en input(): {e}")
-            continue
         except KeyboardInterrupt:
-            print("\n👋 Saliendo por interrupción...")
+            print("\n👋 Saliendo...")
             break
-            
-        print(f"DEBUG: Procesando: '{user_input}'")
         
         if user_input.lower().strip() == "salir":
             print("👋 Saliendo...")
@@ -517,32 +640,19 @@ def chat_with_mcp(mcp_manager):
         mcp_result = None
         try:
             input_lower = user_input.lower()
-            print("🔍 Detectando comandos MCP...")
             
-            if any(keyword in input_lower for keyword in ["steam", "juego", "usuario steam", "logros", "achievements", "información usuario"]):
-                print("🔧 Detectado: Steam")
+            if any(keyword in input_lower for keyword in ["steam", "juego", "usuario steam", "logros", "achievements", "información usuario", "estadísticas", "stats", "amigos", "friends", "wishlist", "deseados", "horas", "tiempo"]):
                 mcp_result = mcp_manager.execute_mcp_action("steam", user_input)
             elif "crear archivo" in input_lower:
-                print("🔧 Detectado: crear archivo")
                 mcp_result = mcp_manager.execute_mcp_action("filesystem", user_input)
             elif "listar archivos" in input_lower:
-                print("🔧 Detectado: listar archivos")
                 mcp_result = mcp_manager.execute_mcp_action("filesystem", user_input)
             elif "git status" in input_lower:
-                print("🔧 Detectado: git status")
                 mcp_result = mcp_manager.execute_mcp_action("git", user_input)
             elif "git log" in input_lower:
-                print("🔧 Detectado: git log")
                 mcp_result = mcp_manager.execute_mcp_action("git", user_input)
-            else:
-                print("💬 Chat normal (sin MCP)")
-            
-            if mcp_result:
-                print(f"📋 Resultado MCP: {mcp_result}")
         except Exception as e:
-            print(f"⚠️ Error MCP: {e}")
-        
-        print("📤 Enviando a Claude...")
+            pass  # Silenciar errores MCP
         
         try:
             # Preparar prompt con contexto MCP si aplica
@@ -559,12 +669,10 @@ def chat_with_mcp(mcp_manager):
             
             if len(context) > 20:
                 context = context[-20:]
-                
-            print(f"✅ Ciclo {counter} completado\n")
             
         except Exception as e:
-            print(f"❌ Error con Claude: {e}")
-            print("Continuando...\n")
+            print(f"❌ Error: {e}")
+            print("Continuando...")
 
 
 def main():
@@ -578,11 +686,8 @@ def main():
             choice = input("\nSelecciona una opción (1-4): ").strip()
             
             if choice == "1":
-                # Chat con MCP integrado - SIN INICIAR PROCESOS EN BACKGROUND
-                print("🎮 Iniciando chat con funcionalidad Steam MCP")
-                print("💡 Los servidores MCP están integrados directamente")
-                
-                # Marcar Steam como disponible sin iniciar proceso
+                # Chat con MCP integrado
+                # Marcar servidores como disponibles
                 mcp_manager.mcp_status["steam"] = True
                 mcp_manager.mcp_status["filesystem"] = True
                 mcp_manager.mcp_status["git"] = True

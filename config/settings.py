@@ -52,7 +52,11 @@ MCP_INTENT_KEYWORDS = {
         "steam", "juego", "juegos", "usuario steam", "perfil steam", 
         "logros", "achievements", "biblioteca steam", "juegos recientes",
         "noticias juego", "aplicación steam", "steamid", "steam api",
-        "información usuario", "games", "player", "owned games"
+        "información usuario", "games", "player", "owned games",
+        "estadísticas steam", "stats", "nivel steam", "amigos steam",
+        "friends", "lista amigos", "wishlist", "juegos deseados",
+        "lista deseos", "mis amigos", "horas", "tiempo", "jugado", "llevo",
+        "cuantas horas", "tiempo jugado", "horas en", "tiempo en"
     ],
     "remote": [
         "remoto", "nube", "cloud", "api externa", "servicio web",
